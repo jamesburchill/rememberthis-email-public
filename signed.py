@@ -1,0 +1,52 @@
+"""Read raw signed mail from a trusted local delivery directory."""
+
+import os
+from email import policy
+from email.parser import BytesParser
+import dkim
+from settings import SLUG
+
+
+def receive(raw, dnsfunc=dkim.get_txt):
+    allowed = os.getenv("ALLOWED_SENDER", "").lower()
+    m = BytesParser(policy=policy.default).parsebytes(raw)
+    senders = m.get_all("from", [])
+    if (
+        not allowed
+        or len(senders) != 1
+        or senders[0].defects
+        or len(senders[0].addresses) != 1
+        or senders[0].addresses[0].addr_spec.lower() != allowed
+    ):
+        raise ValueError("Sender not authorized.")
+    d = dkim.DKIM(raw, timeout=3)
+    domain = allowed.split("@")[-1].encode()
+    for i, h in enumerate(m.get_all("DKIM-Signature", [])[:5]):
+        try:
+            tags = dkim.parse_tag_value(str(h).encode())
+            if (
+                tags[b"d"].lower() != domain
+                or b"l" in tags
+                or b"from" not in [x.strip() for x in tags[b"h"].lower().split(b":")]
+            ):
+                continue
+            if d.verify(idx=i, dnsfunc=dnsfunc):
+                break
+        except Exception:
+            continue
+    else:
+        raise ValueError("An aligned full-body DKIM signature is required.")
+    parts = []
+    if SLUG == "bookkeeper-bound":
+        for a in m.iter_attachments():
+            filename = a.get_filename() or ""
+            if filename.lower().endswith((".pdf", ".txt", ".jpg", ".jpeg", ".png")):
+                parts.append((a.get_payload(decode=True), filename))
+    if not parts:
+        body = m.get_body(preferencelist=("plain",))
+        if not body:
+            raise ValueError("Provide plain text or a supported document.")
+        parts = [(body.get_content().strip().encode(), "body.txt")]
+    if len(parts) > 12:
+        raise ValueError("Split large batches.")
+    return parts

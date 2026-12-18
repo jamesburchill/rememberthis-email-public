@@ -1,0 +1,5 @@
+# Security
+
+For a single trusted local operator. Do not expose the app or its Docker port to a public network. Keep the workspace private to the operating-system user. Browser cookies on localhost can cross ports. Do not share a browser with untrusted local services. Use encrypted disks and password-managed keys. Keep credentials outside Git and assistant conversations. The key is a bearer secret. While stopped, run python app.py rotate using the same environment to invalidate sessions and replace a lost key. Anyone with filesystem access can do this.
+
+Review imported files before processing. Use resource isolation for untrusted PDFs, messages and models. Treat previews and model output as untrusted. Report security issues privately to the maintainer through an independently verified contact route. Do not attach keys, receipts, databases or mailbox contents.
