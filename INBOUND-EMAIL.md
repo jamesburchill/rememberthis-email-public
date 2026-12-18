@@ -8,9 +8,10 @@ Create a separate Postmark server for this workspace. Use the server’s inbound
 
 ## Start locally
 
-Use a clean terminal with outbound mail and AI unset. From the repository root choose a new non-demo workspace. Substitute the exact two addresses below. Save the workspace key privately.
+Use a clean terminal with outbound mail unset and AI_PROVIDER=off for a mail-only test. From the repository root choose a new non-demo workspace. Substitute the exact two addresses below. Save the workspace key privately.
 
 ```sh
+export AI_PROVIDER=off
 export DATA_DIR="$HOME/.local/share/rememberthis-email-inbound"
 export INBOX="$DATA_DIR/inbox"
 export ALLOWED_SENDER='owner@example.com'
@@ -20,7 +21,7 @@ mkdir -m 700 "$INBOX"
 .venv/bin/python app.py serve
 ```
 
-Keep it running. In a second terminal in the same repository repeat only the four exports. Use a password manager to generate and inject POSTMARK_WEBHOOK_PASSWORD as 32–128 random ASCII letters, digits, hyphens or underscores. Keep it unique and separate from API tokens. Then run
+Keep it running. In a second terminal in the same repository repeat only the five exports. Use a password manager to generate and inject POSTMARK_WEBHOOK_PASSWORD as 32–128 random ASCII letters, digits, hyphens or underscores. Keep it unique and separate from API tokens. Then run
 
 ```sh
 export POSTMARK_INBOUND=yes
@@ -69,3 +70,5 @@ A 200 indicates local handoff or a duplicate. Check the app and INBOX/processed 
 ## Disconnect
 
 Disable the provider webhook, remove its public route and stop the listener. Remove POSTMARK_INBOUND and the webhook credential. Stop the app and unset INBOX and ALLOWED_SENDER before restarting to stop folder intake too. Review local inbox copies, backups and provider retention. The database backup excludes this folder.
+
+For an isolated mail test set AI_PROVIDER=off. To process new mail with inference, review [AI.md](AI.md) and restart the relevant processes with matching provider settings. A cloud model may receive imported content independently of SEND_MAIL.

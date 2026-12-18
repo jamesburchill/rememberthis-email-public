@@ -19,3 +19,7 @@ Create a reminder for two days from now using a local date and time. Expect a co
 The unit tests mock outbound calls. A successful API response does not prove inbox delivery.
 
 For inbound, run the [signed-message check](INBOUND-EMAIL.md) separately. The automated tests use temporary signing keys and simulated DNS and HTTP. Only a real provider trial can verify your public proxy, sender and DNS.
+
+## Verify resumed AI behaviour
+
+Use [AI.md](AI.md) to create a separate local workspace. Paste “Your booking starts July 15, 2031 at 14:00 local time. Free cancellation ends exactly 48 hours before arrival. Remind me of the cancellation cutoff only.” Check for July 13 at 14:00 local time. Then try two different deadlines with 48 hours’ notice for each. A disputed date should prompt clarification. Use future dates. Repeat with a different model only if approved. Compare the decisions and evidence. Wording may vary. Record the provider, model and any discrepancy.

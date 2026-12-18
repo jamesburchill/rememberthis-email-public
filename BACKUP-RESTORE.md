@@ -6,7 +6,8 @@ With DATA_DIR pointing to the source, stop the service and run the following in 
 .venv/bin/python app.py status
 .venv/bin/python app.py backup "$HOME/rememberthis-email-snapshot.db"
 export DATA_DIR="$HOME/.local/share/rememberthis-email-restored"
-unset INBOX OLLAMA_MODEL SEND_MAIL
+unset INBOX OLLAMA_MODEL SEND_MAIL AI_API_KEY AI_CHAT_URL AI_MODEL AI_ALLOW_UPLOAD
+export AI_PROVIDER=off
 .venv/bin/python app.py restore "$HOME/rememberthis-email-snapshot.db"
 .venv/bin/python app.py status
 .venv/bin/python app.py serve

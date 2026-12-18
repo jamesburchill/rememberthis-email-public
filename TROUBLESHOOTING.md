@@ -6,3 +6,7 @@
 - Mail missing? Check preview versus live mode, the single recipient and the provider dashboard. Review inspect or sending before retrying. A retry after acceptance can duplicate mail.
 - Package install failed? Use Python 3.13, a fresh virtual environment and trusted package sources. Linux may require time-zone data. Retry with the pinned requirements.
 - To upgrade, stop, back up, install a fresh copy, test on the restored database with outbound services off, then switch paths only after approval.
+
+## AI checks
+
+Check the mode in the dashboard and run `ollama list`. Confirm the model is installed and supports the requested input. Split long inputs. For cloud mode check the full endpoint, model, permission and schema support. Credentials are never required in a bug report. Review [AI.md](AI.md) for a clean trial.

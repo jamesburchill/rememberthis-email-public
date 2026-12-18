@@ -1,6 +1,7 @@
 """Schedule and revise owner reminders."""
 
-import re, json, io, os
+import re, json, io
+from intelligence import TEXT, NUMBER, obj, many, mode
 from datetime import datetime, timedelta, timezone
 from flask import send_file, render_template, abort
 from itsdangerous import URLSafeSerializer, BadSignature
@@ -45,7 +46,13 @@ def cancel_link(c, i):
     )
 
 
-def save(c, title, due, lead, b, i=None):
+def save(c, title, due, lead, b, i=None, *, context=""):
+    leads = sorted(set(lead)) if isinstance(lead, list) else [lead]
+    check(
+        1 <= len(leads) <= 8 and all(type(x) is int and 0 <= x <= 8760 for x in leads),
+        "Check reminder intervals.",
+    )
+    lead = leads[-1]
     title = " ".join(title.split())[:180]
     check(title, "Add a description.")
     try:
@@ -75,7 +82,7 @@ def save(c, title, due, lead, b, i=None):
             b.decode(),
             b,
             "txt",
-            json.dumps(dict(lead=lead)),
+            json.dumps(dict(lead=lead, leads=leads, context=context[:240])),
         ),
     )
     r = record(c, i)
@@ -111,10 +118,40 @@ def change(c, cmd, i, val):
         c,
         val if cmd == "text" else r["title"],
         val if cmd == "due" else r["due"],
-        val if cmd == "lead" else json.loads(r["extra"])["lead"],
+        val
+        if cmd == "lead"
+        else json.loads(r["extra"]).get("leads", [json.loads(r["extra"])["lead"]]),
         r["source"],
         i,
+        context=json.loads(r["extra"]).get("context", ""),
     )
+
+
+def cutoff_anchor(text):
+    """An interval is applied exactly once to a single source time, never a computed guess."""
+    times = []
+    for match in re.finditer(
+        r"\b(\d{4}-\d\d-\d\d|[a-zA-Z]+ \d{1,2},? \d{4})(?:(?:T| (?:at )?)(\d{1,2}:\d\d)(?:\s*(am|pm)\b|(Z|[+-]\d\d:\d\d))?)?",
+        text,
+        re.I,
+    ):
+        day, clock, meridiem, offset = match.groups()
+        if not clock:
+            return None
+        for fmt in ("%Y-%m-%d", "%B %d %Y", "%b %d %Y"):
+            try:
+                day = datetime.strptime(day.replace(",", ""), fmt).date().isoformat()
+                break
+            except ValueError:
+                continue
+        else:
+            return None
+        if meridiem:
+            clock = datetime.strptime(clock + meridiem, "%I:%M%p").strftime("%H:%M")
+        times.append(
+            due_datetime(day + "T" + clock.zfill(5) + (offset or ""), str(ZONE))
+        )
+    return times[0] if len(times) == 1 else None
 
 
 def add(c, b, name):
@@ -131,6 +168,85 @@ def add(c, b, name):
         not re.match(r"(?i)^(change text|cancel|set|remind me).*#", text),
         "Check the command and reference.",
     )
+    if mode() != "off":
+        schema = obj(
+            items=many(
+                obj(
+                    description=TEXT,
+                    context=TEXT,
+                    due=TEXT,
+                    cutoff_hours=NUMBER,
+                    lead_hours=many(NUMBER),
+                )
+            )
+        )
+        prompt = f"""Read the message as a whole for a person in {ZONE}. Today is {now().astimezone(ZONE).date()}.
+Identify distinct actions and deadlines, including implicit cancellation windows and relative dates.
+For a relative cutoff (such as cancellation before check-in), put the UNADJUSTED event date
+and local time in due and the interval to subtract in cutoff_hours. Do no arithmetic.
+For an ordinary deadline put the deadline in due and use cutoff_hours=0.
+Never convert local wall times to UTC. Do not add offsets or subtract daylight savings.
+A cutoff is the due date itself, not a request for an extra alert. Use ISO dates or ISO local
+date-times (24 hour). Keep explicit offsets only if the author supplied them. Use empty due for
+conflicts, missing or uncertain dates. Combine competing dates for one event into one clarification.
+Return one short natural description per event, up to 140 characters, and a brief context for review.
+Include only requested advance notifications in lead_hours as integer hours. Default to [].
+Do not drop an event just because the dates conflict: an uncertain deadline is actionable
+and MUST appear once with due set to "". For example if two different submission deadlines are
+being discussed, emit one submission item for clarification. Use [] only for non-actionable content.
+Exclude personal identifiers, financial details, and booking codes."""
+        items = suggest(prompt, text, schema=schema)["items"]
+        check(
+            0 < len(items) <= 20,
+            "No actionable reminders or too many events. Check the message.",
+        )
+        grouped = {}
+        for item in items:
+            check(
+                len(item["description"]) <= 140
+                and len(item["context"]) <= 240
+                and len(item["lead_hours"]) <= 8,
+                "Check proposed reminder details.",
+            )
+            due = item["due"]
+            # The model must not silently invent an offset for a wall-clock time.
+            if not re.search(
+                r"(?:[T ]\d\d:\d\d(?:Z|[+-]\d\d:\d\d)|\b(?:UTC|GMT)\b)", text, re.I
+            ):
+                due = re.sub(r"(?:Z|[+-]\d\d:\d\d)$", "", due)
+            hours = item["cutoff_hours"]
+            check(0 <= hours <= 8760, "Check the proposed cutoff.")
+            try:
+                anchor = (
+                    cutoff_anchor(text)
+                    if hours and due
+                    else due_datetime(due, str(ZONE))
+                )
+                due = (anchor - timedelta(hours=hours)).isoformat() if anchor else ""
+            except (ValueError, OverflowError):
+                due = ""
+            key = " ".join(item["description"].casefold().split())
+            if key in grouped:
+                current = grouped[key]
+                if current["due"] != due:
+                    current["due"] = ""
+                current["lead_hours"] = sorted(
+                    set(current["lead_hours"] + item["lead_hours"])
+                )
+                if len(current["lead_hours"]) > 8:
+                    current.update(due="", lead_hours=[])
+            else:
+                grouped[key] = dict(item, due=due)
+        for item in grouped.values():
+            save(
+                c,
+                item["description"],
+                item["due"],
+                item["lead_hours"] or [24],
+                b,
+                context=item["context"],
+            )
+        return
     pattern = r"\b\d{4}-\d{2}-\d{2}(?:[ T]\d\d:\d\d(?:Z|[+-]\d\d:\d\d)?)?\b"
     lines = [
         l
@@ -166,14 +282,6 @@ def add(c, b, name):
                 remainder,
             ):
                 due = ""
-        if os.getenv("OLLAMA_MODEL"):
-            a = suggest(
-                "Locate a deadline in this note. Return title and due (YYYY-MM-DD HH:MM) only for an explicit year, date and time. Otherwise return empty strings.",
-                line,
-            )
-
-            if isinstance(a.get("title"), str) and a["title"] and a["title"] in line:
-                title = a["title"]
         save(c, title, due, 24, line.encode())
 
 
@@ -184,7 +292,17 @@ def action(c, op, f):
         change(c, "cancel", i, None)
         return "Cancelled."
     check(op == "update", "Unknown action.")
-    save(c, f["title"], f["due"], int(f["lead"]), r["source"], i)
+    extra = json.loads(r["extra"])
+    lead = int(f["lead"])
+    save(
+        c,
+        f["title"],
+        f["due"],
+        extra.get("leads", [lead]) if lead == extra["lead"] else lead,
+        r["source"],
+        i,
+        context=extra.get("context", ""),
+    )
     return "Schedule updated."
 
 
@@ -215,16 +333,29 @@ def metrics(rows):
 
 def tick(c):
     for r in c.execute("select * from items where state='Scheduled'"):
-        if when(r["due"]) - timedelta(hours=json.loads(r["extra"])["lead"]) <= now():
-            queue(
-                c,
-                "due-" + r["id"],
-                "Reminder",
-                r["title"] + "\n" + str(when(r["due"])),
-                calendar(r),
-                "event.ics",
-            )
-            c.execute("update items set state='Queued' where id=?", (r["id"],))
+        extra = json.loads(r["extra"])
+        leads = extra.get("leads", [extra["lead"]])
+        current = now()
+        ready = [x for x in leads if when(r["due"]) - timedelta(hours=x) <= current]
+        if ready:
+            sent = extra.get("fired", [])
+            pending = [x for x in ready if x not in sent]
+            if pending:
+                # A late start collapses elapsed alerts into one notification.
+                last = len(ready) == len(leads)
+                queue(
+                    c,
+                    "due-" + r["id"] + ("" if last else "-" + str(min(pending))),
+                    "Reminder",
+                    r["title"] + "\n" + str(when(r["due"])),
+                    calendar(r),
+                    "event.ics",
+                )
+                extra["fired"] = ready
+                c.execute(
+                    "update items set extra=?,state=? where id=?",
+                    (json.dumps(extra), "Queued" if last else "Scheduled", r["id"]),
+                )
     c.execute(
         "update items set state='Sent' where state='Queued' and exists(select 1 from mail where mail.id='due-'||items.id and mail.state='sent')"
     )

@@ -21,8 +21,12 @@ def receive(raw, dnsfunc=None, *, recipient=None):
         raise ValueError("Sender not authorized.")
     if recipient is not None:
         targets = m.get_all("to", [])
-        if (len(targets) != 1 or targets[0].defects or len(targets[0].addresses) != 1
-                or targets[0].addresses[0].addr_spec.lower() != recipient):
+        if (
+            len(targets) != 1
+            or targets[0].defects
+            or len(targets[0].addresses) != 1
+            or targets[0].addresses[0].addr_spec.lower() != recipient
+        ):
             raise ValueError("Direct delivery to the configured address is required.")
     d = dkim.DKIM(raw, timeout=3)
     domain = allowed.split("@")[-1].encode()
@@ -43,6 +47,40 @@ def receive(raw, dnsfunc=None, *, recipient=None):
             continue
     else:
         raise ValueError("An aligned full-body DKIM signature is required.")
+    if SLUG == "rememberthis-email":
+        from intelligence import mode
+
+        if mode() != "off":
+            from io import BytesIO
+            from pypdf import PdfReader
+
+            body = m.get_body(preferencelist=("plain",))
+            text = body.get_content().strip() if body else ""
+            # Only the signed body can issue an explicit command. Never run commands from attachments.
+            from schedule import parse_command
+
+            if parse_command(text):
+                return [(text.encode(), "body.txt")]
+            pieces = ["Message: " + text]
+            for i, a in enumerate(m.iter_attachments()):
+                if i >= 8:
+                    raise ValueError("Split attachments.")
+                suffix = (a.get_filename() or "").lower()
+                if suffix.endswith(".txt"):
+                    pieces.append(a.get_payload(decode=True).decode("utf-8"))
+                if suffix.endswith(".pdf"):
+                    try:
+                        reader = PdfReader(BytesIO(a.get_payload(decode=True)))
+                        if len(reader.pages) > 10:
+                            raise ValueError()
+                        pieces.extend(
+                            page.extract_text() or "" for page in reader.pages
+                        )
+                    except Exception:
+                        raise ValueError(
+                            "Provide an unencrypted text PDF up to ten pages."
+                        ) from None
+            return [("\nAttachment: ".join(pieces).encode(), "body.txt")]
     parts = []
     if SLUG == "bookkeeper-bound":
         for a in m.iter_attachments():

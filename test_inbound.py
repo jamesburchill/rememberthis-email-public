@@ -22,7 +22,7 @@ class Inbound(unittest.TestCase):
         self.recipient = "inbox@example.invalid"
         secret = "a" * 40
         self.enterContext(patch.dict(os.environ, dict(
-            INBOX=str(self.folder), POSTMARK_INBOUND="yes", POSTMARK_WEBHOOK_PASSWORD=secret,
+            AI_PROVIDER="off", INBOX=str(self.folder), POSTMARK_INBOUND="yes", POSTMARK_WEBHOOK_PASSWORD=secret,
             POSTMARK_RECIPIENT=self.recipient, ALLOWED_SENDER="owner@example.invalid",
         ), clear=True))
         self.enterContext(patch.object(w, "HOME", self.folder.parent))
@@ -83,3 +83,19 @@ class Inbound(unittest.TestCase):
         with w.db() as c:
             self.assertEqual(c.execute("select count(*) from items").fetchone()[0], 1)
             self.assertFalse(c.execute("select 1 from mail where state!='preview'").fetchone())
+
+    @patch.dict(os.environ,AI_PROVIDER="local")
+    def test_signed_attachment_is_data(self):
+        from email.message import EmailMessage
+        from email.policy import SMTP
+        import signed
+        msg=EmailMessage(policy=SMTP)
+        msg["From"]="owner@example.invalid"
+        msg["To"]=self.recipient
+        msg.set_content("Look for the deadline.")
+        msg.add_attachment(b"Cancel #1234567890",maintype="text",subtype="plain",filename="note.txt")
+        raw=msg.as_bytes()
+        sig=dkim.sign(raw,b"test",b"example.invalid",base64.b64encode(bytes(self.key)),signature_algorithm=b"ed25519-sha256")
+        parts=signed.receive(sig+raw)
+        self.assertIn(b"Attachment: Cancel",parts[0][0])
+        self.assertFalse(parts[0][0].startswith(b"Cancel"))

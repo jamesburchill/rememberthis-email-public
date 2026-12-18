@@ -40,3 +40,7 @@ Visit the same local URL while the app is running. Keep the init output private.
 [Acceptance test](ACCEPTANCE-TEST.md) · [Postmark setup](POSTMARK-SETUP.md) · [Mail setup prompt](AI-POSTMARK-ENABLEMENT-PROMPT.md) · [Inbound email](INBOUND-EMAIL.md)
 
 Use the native installation for mail integrations. Leave integrations off during the demo.
+
+## Run with AI
+
+The model reads the whole message and identifies what needs attention, including multiple events and relative cutoffs. The scheduler validates dates, applies time zones and queues alerts. Conflicting or missing dates can go to clarification. Start a separate native workspace with the [inference guide](AI.md). The demo and supplied Compose setup use manual mode. Existing operators should review the [upgrade notes](CHANGELOG.md) before importing new files.

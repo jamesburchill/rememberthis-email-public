@@ -24,3 +24,5 @@ Review upstream notices for the exact files before redistributing wheels or imag
 | [typing_extensions 4.16.0](https://pypi.org/project/typing_extensions/4.16.0/) | PSF-2.0 |
 | [waitress 3.0.2](https://pypi.org/project/waitress/3.0.2/) | Zope Public License |
 | [Werkzeug 3.1.9](https://pypi.org/project/Werkzeug/3.1.9/) | BSD-3-Clause |
+
+- [pypdf 7.4.1](https://pypi.org/project/pypdf/7.4.1/) — BSD-3-Clause.

@@ -1,6 +1,8 @@
 services:
   app:
     build: .
+    environment:
+      AI_PROVIDER: "off"
     ports:
       - "127.0.0.1:28372:28372"
     volumes:
