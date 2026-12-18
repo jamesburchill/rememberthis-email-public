@@ -28,3 +28,9 @@ Ollama is optional. Use locally installed weights whose licence and data handlin
 Use one deadline per line, e.g. “Renew insurance 2032-10-21 15:00”. Month names such as “March 5, 2032” also work. Date-only deadlines use 09:00 local. The default lead is 24 hours. A closer event may queue immediately. Unclear or past inputs require review. Check all times, especially daylight-saving changes. Open the record to correct its local time or lead hours. Add calendar files manually. An imported calendar event will not automatically change.
 
 Use a 24-hour clock without named time zones. In a signed email body or the import box, use the first line for Change text #REFERENCE New wording, Set #REFERENCE 2032-10-21T14:30, Remind me 2 days before #REFERENCE or Cancel #REFERENCE. Use the displayed 10-character reference. A cancellation link opens the record for confirmation after unlock. Once queued, delivery cannot be cancelled through the edit form. A preview is not a delivered reminder. Keep the scheduler running. Do not rely solely on this service for critical deadlines.
+
+## Guided setup
+
+Mail starts in local preview. No model, account, public endpoint or mail token is needed for the demo. You can enable outbound delivery, inbound signed email or both independently.
+
+[Acceptance test](ACCEPTANCE-TEST.md) · [Postmark setup](POSTMARK-SETUP.md) · [Mail setup prompt](AI-POSTMARK-ENABLEMENT-PROMPT.md) · [Inbound email](INBOUND-EMAIL.md)

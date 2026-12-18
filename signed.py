@@ -7,7 +7,7 @@ import dkim
 from settings import SLUG
 
 
-def receive(raw, dnsfunc=dkim.get_txt):
+def receive(raw, dnsfunc=None, *, recipient=None):
     allowed = os.getenv("ALLOWED_SENDER", "").lower()
     m = BytesParser(policy=policy.default).parsebytes(raw)
     senders = m.get_all("from", [])
@@ -19,18 +19,25 @@ def receive(raw, dnsfunc=dkim.get_txt):
         or senders[0].addresses[0].addr_spec.lower() != allowed
     ):
         raise ValueError("Sender not authorized.")
+    if recipient is not None:
+        targets = m.get_all("to", [])
+        if (len(targets) != 1 or targets[0].defects or len(targets[0].addresses) != 1
+                or targets[0].addresses[0].addr_spec.lower() != recipient):
+            raise ValueError("Direct delivery to the configured address is required.")
     d = dkim.DKIM(raw, timeout=3)
     domain = allowed.split("@")[-1].encode()
     for i, h in enumerate(m.get_all("DKIM-Signature", [])[:5]):
         try:
             tags = dkim.parse_tag_value(str(h).encode())
+            covered = [x.strip() for x in tags[b"h"].lower().split(b":")]
             if (
                 tags[b"d"].lower() != domain
                 or b"l" in tags
-                or b"from" not in [x.strip() for x in tags[b"h"].lower().split(b":")]
+                or b"from" not in covered
+                or (recipient is not None and b"to" not in covered)
             ):
                 continue
-            if d.verify(idx=i, dnsfunc=dnsfunc):
+            if d.verify(idx=i, dnsfunc=dnsfunc or dkim.get_txt):
                 break
         except Exception:
             continue

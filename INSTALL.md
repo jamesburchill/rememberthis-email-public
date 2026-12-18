@@ -34,3 +34,9 @@ docker compose stop
 ```
 
 Visit the same local URL while the app is running. Keep the init output private. The default Compose configuration is local-only and has no host inbox or model bindings. Use the native setup for integrations. For backups with Compose stopped, run docker compose run --rm app backup /data/snapshot.db then docker compose cp app:/data/snapshot.db ./snapshot.db after a service container has been created. Keep that file outside source control. Restore to a different empty volume or use the native recovery steps. Never delete the data volume as part of an upgrade.
+
+## After installation
+
+[Acceptance test](ACCEPTANCE-TEST.md) · [Postmark setup](POSTMARK-SETUP.md) · [Mail setup prompt](AI-POSTMARK-ENABLEMENT-PROMPT.md) · [Inbound email](INBOUND-EMAIL.md)
+
+Use the native installation for mail integrations. Leave integrations off during the demo.

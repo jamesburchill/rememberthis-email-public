@@ -6,6 +6,16 @@ A self-hosted, single-owner edition for people who want to run the software them
 
 ![Your reminders with four synthetic records](website/desktop.png)
 
+## How it works without AI
+
+Date and command parsers extract explicit deadlines and references. The scheduler compares the stored time and lead interval with the clock. The app writes calendar entries directly. Check ambiguous dates and time zones yourself.
+
+## Check your installation and choose email options
+
+Mail starts in local preview. No model, account, public endpoint or mail token is needed for the demo. You can enable outbound delivery, inbound signed email or both independently.
+
+[Acceptance test](ACCEPTANCE-TEST.md) · [Postmark setup](POSTMARK-SETUP.md) · [Mail setup prompt](AI-POSTMARK-ENABLEMENT-PROMPT.md) · [Inbound email](INBOUND-EMAIL.md)
+
 ## Choose how AI is used
 
 - **Default · no model.** Parse explicit dates, schedule reminders, change wording, cancel and generate calendar files locally. Leave `OLLAMA_MODEL` unset. No cloud AI account or key is needed.
