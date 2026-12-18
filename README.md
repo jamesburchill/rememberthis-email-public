@@ -6,6 +6,14 @@ A self-hosted, single-owner edition for people who want to run the software them
 
 ![Your reminders with four synthetic records](website/desktop.png)
 
+## Choose how AI is used
+
+- **Default · no model.** Parse explicit dates, schedule reminders, change wording, cancel and generate calendar files locally. Leave `OLLAMA_MODEL` unset. No cloud AI account or key is needed.
+- **Optional local AI.** A local model can suggest a shorter title drawn from the original line. Scheduling and time-zone checks stay in the app. After the demo, follow [Configuration](CONFIGURATION.md) to select a compatible, locally installed Ollama model. Check that it runs on your machine without remote inference. Unset `OLLAMA_MODEL` and restart to switch AI off.
+- **Optional cloud customization.** The supplied app has no cloud AI switch. Use the [cloud AI enablement prompt](AI-CLOUD-ENABLEMENT-PROMPT.md) with a coding assistant to adapt your own copy. Review what would leave your machine and what it would cost before enabling anything.
+
+Your installation assistant is separate from the running app. A hosted assistant may receive what you share with it. Use synthetic records and keep real data and keys outside its workspace. Optional email delivery is a separate choice.
+
 ## Install with your AI assistant
 
 Open this folder in your coding assistant. Give it [the setup prompt](AI-SETUP-PROMPT.md) and review its plan. Keep the generated key out of chat.
